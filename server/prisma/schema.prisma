@@ -1,0 +1,859 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============ USERS, AUTH & CONSENT ============
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  phone           String    @unique
+  passwordHash    String
+  fullName        String
+  role            Role      @default(BUYER)
+  avatarUrl       String?
+  isActive        Boolean   @default(true)
+
+  // KYC — no Aadhaar/PAN numbers stored; use authorized provider or supervisor review
+  kycStatus       KycStatus @default(PENDING)
+  kycMethod       KycMethod?
+  kycProviderRef  String?               // Reference from the provider, NOT the ID number
+  kycVerifiedName String?               // Name on record; used for owner-name checks
+  kycVerifiedAt   DateTime?
+  kycReviewedById String?
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  properties             Property[]
+  inspections            Inspection[]
+  siteVisits             SiteVisitRequest[]
+  enquiries              Enquiry[]
+  buyerReports           BuyerReport[]
+  refreshTokens          RefreshToken[]
+  consentRecords         ConsentRecord[]
+  auditLogs              AuditLog[]
+  verificationsReviewed  Verification[]        @relation("VerificationReviewer")
+  documentsUploaded      DocumentVersion[]     @relation("DocUploader")
+  reportsAssigned        BuyerReport[]         @relation("ReportAssignee")
+  supervisorAssignments  SupervisorAssignment[] @relation("AssignedSupervisor")
+  assignmentsCreated     SupervisorAssignment[] @relation("AssignmentCreator")
+  notifications          Notification[]
+}
+
+enum Role {
+  SELLER
+  SUPERVISOR
+  SENIOR_SUPERVISOR
+  BUYER
+  ADMIN
+}
+
+enum KycStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum KycMethod {
+  DIGILOCKER
+  LICENSED_EKYC
+  MANUAL_REVIEW
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique       // Store hash, never the raw token
+  familyId     String                  // Rotation family; reuse of revoked token revokes entire family
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  userAgent    String?
+  ip           String?
+  createdAt    DateTime  @default(now())
+}
+
+model ConsentRecord {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose       String                  // "KYC", "listing_publication", "marketing"
+  noticeVersion String
+  grantedAt     DateTime  @default(now())
+  withdrawnAt   DateTime?
+}
+
+// ============ KARNATAKA GEOGRAPHY ============
+
+model District {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  code      String   @unique            // e.g., "BLR-U", "DK"
+  lgdCode   Int      @unique            // Local Government Directory code
+  taluks    Taluk[]
+  properties Property[]
+}
+
+model Taluk {
+  id         Int       @id @default(autoincrement())
+  name       String
+  lgdCode    Int       @unique          // LGD code
+  districtId Int
+  district   District  @relation(fields: [districtId], references: [id], onDelete: Cascade)
+  properties Property[]
+
+  @@unique([name, districtId])
+}
+
+// ============ PROPERTIES ============
+
+model Property {
+  id              String          @id @default(uuid())
+  propertyCode    String          @unique          // KA-BLR-2026-00001
+  sellerId        String
+  seller          User            @relation(fields: [sellerId], references: [id])
+
+  // Basic details
+  title           String
+  description     String?
+  propertyType    PropertyType
+  listingPrice    Decimal         @db.Decimal(15, 2)
+
+  // Area
+  areaEntered     Decimal         @db.Decimal(14, 4)
+  areaUnit        AreaUnit        @default(SQ_FT)
+  areaInSqFt      Decimal         @db.Decimal(14, 2)
+
+  roadWidthFt     Decimal?        @db.Decimal(6, 2)
+  facing          String?
+  dimensions      String?
+
+  // Location
+  districtId      Int
+  district        District        @relation(fields: [districtId], references: [id])
+  talukId         Int
+  taluk           Taluk           @relation(fields: [talukId], references: [id])
+  hobli           String?
+  village         String?
+  address         String
+  pincode         String?
+  latitude        Decimal         @db.Decimal(10, 8)
+  longitude       Decimal         @db.Decimal(11, 8)
+
+  // Karnataka-specific identifiers
+  surveyNumber    String?
+  khataNumber     String?
+  khataType       KhataType       @default(UNKNOWN)
+  pid             String?
+  layoutName      String?
+  siteNumber      String?
+  urbanLocalBody  String?
+
+  // Declared ownership
+  registeredOwnerNames Json
+  sellerRelationship   SellerRelationship
+
+  // Land status flags
+  isConverted         Boolean         @default(false)
+
+  // Verification
+  status              PropertyStatus  @default(DRAFT)
+  riskLevel           RiskLevel?
+  currentCycle        Int             @default(1)
+  inspectionRequired  Boolean         @default(false)
+  hasOpenReport       Boolean         @default(false)
+  verifiedAt          DateTime?
+
+  // Jurisdiction classification
+  jurisdiction        JurisdictionType @default(GRAM_PANCHAYAT_RURAL)
+
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  documents        Document[]
+  images           PropertyImage[]
+  verifications    Verification[]
+  inspections      Inspection[]
+  riskAssessments  RiskAssessment[]
+  trustPassport    TrustPassport?
+  siteVisits       SiteVisitRequest[]
+  enquiries        Enquiry[]
+  buyerReports     BuyerReport[]
+  nearbyFacilities NearbyFacility[]
+  assignments      SupervisorAssignment[]
+  notifications    Notification[]       @relation("PropertyNotifications")
+}
+
+model PropertyCounter {
+  districtId Int
+  year       Int
+  next       Int   @default(1)
+  @@id([districtId, year])
+}
+
+enum PropertyType {
+  RESIDENTIAL_PLOT
+  LAYOUT_SITE
+  AGRICULTURAL_LAND
+  CONVERTED_LAND
+  COMMERCIAL_PLOT
+  RESIDENTIAL_HOUSE
+  APARTMENT
+  VILLA
+  FARMHOUSE
+}
+
+enum JurisdictionType {
+  BBMP_URBAN
+  BDA_URBAN
+  BMRDA_PERI_URBAN
+  DTCP_URBAN_LOCAL_BODY
+  GRAM_PANCHAYAT_RURAL
+  KIADB_INDUSTRIAL
+}
+
+enum PropertyStatus {
+  DRAFT
+  SUBMITTED
+  AUTO_SCREENING
+  UNDER_REVIEW
+  CORRECTION_REQUIRED
+  INSPECTION_SCHEDULED
+  INSPECTION_IN_PROGRESS
+  VERIFIED
+  SUSPENDED
+  EXPIRED
+  REJECTED
+  WITHDRAWN
+  SOLD
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AreaUnit {
+  SQ_FT
+  SQ_M
+  GUNTA
+  ACRE
+  CENT
+}
+
+enum KhataType {
+  A_KHATA
+  B_KHATA
+  NOT_APPLICABLE
+  UNKNOWN
+}
+
+enum SellerRelationship {
+  OWNER
+  CO_OWNER
+  POA_HOLDER
+  LEGAL_HEIR
+  COMPANY_REPRESENTATIVE
+}
+
+// ============ DOCUMENTS ============
+
+model Document {
+  id             String            @id @default(uuid())
+  propertyId     String
+  property       Property          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  docType        DocumentType
+  currentVersion Int               @default(1)
+  isActive       Boolean           @default(true)
+
+  versions       DocumentVersion[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+}
+
+model DocumentVersion {
+  id                       String            @id @default(uuid())
+  documentId               String
+  document                 Document          @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version                  Int
+  fileName                 String
+  fileUrl                  String
+  fileSizeBytes            Int?
+  mimeType                 String?
+  uploadedById             String
+  uploadedBy               User              @relation("DocUploader", fields: [uploadedById], references: [id])
+  replaceReason            String?
+  language                 String?
+
+  ocrRawText               String?           @db.Text
+  ocrExtracted             Json?
+  ocrConfidence            Decimal?          @db.Decimal(5, 2)
+  ocrStatus                OcrStatus         @default(PENDING)
+
+  reviewedInVerificationId String?
+  reviewedInVerification   Verification?     @relation(fields: [reviewedInVerificationId], references: [id])
+
+  abstract                 DocumentAbstract?
+  uploadedAt               DateTime          @default(now())
+}
+
+model DocumentAbstract {
+  id                String          @id @default(uuid())
+  documentVersionId String          @unique
+  documentVersion   DocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
+  fields            Json
+  enteredById       String
+  enteredAt         DateTime        @default(now())
+  confirmedById     String?
+}
+
+model DocumentRequirementRule {
+  id                String            @id @default(uuid())
+  propertyType      PropertyType
+  jurisdiction      JurisdictionType
+  docType           DocumentType
+  requirement       RequirementLevel
+  conditionRule     String?
+  description       String?
+  isActive          Boolean           @default(true)
+
+  ruleSource        String?
+  ruleVersion       String?
+  effectiveFrom     DateTime?
+  effectiveUntil    DateTime?
+  jurisdictionScope String?
+  issuingAuthority  String?
+  lastReviewedAt    DateTime?
+  legalReviewStatus LegalReviewStatus @default(PENDING_REVIEW)
+
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@unique([propertyType, jurisdiction, docType])
+}
+
+enum LegalReviewStatus {
+  PENDING_REVIEW
+  REVIEWED_CURRENT
+  UNDER_REVISION
+  SUPERSEDED
+}
+
+enum RequirementLevel {
+  REQUIRED
+  OPTIONAL
+  CONDITIONAL
+  NOT_APPLICABLE
+}
+
+enum DocumentType {
+  SALE_DEED
+  KHATA_CERTIFICATE
+  KHATA_EXTRACT
+  ENCUMBRANCE_CERTIFICATE
+  TAX_RECEIPT
+  RTC_PAHANI
+  SURVEY_SKETCH
+  CONVERSION_ORDER
+  MUTATION_REGISTER
+  LAYOUT_APPROVAL
+  BUILDING_PLAN_APPROVAL
+  POWER_OF_ATTORNEY
+  LEGAL_HEIR_CERTIFICATE
+  OC_CC
+  RERA_REGISTRATION
+  OTHER
+}
+
+enum OcrStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model PropertyImage {
+  id                     String   @id @default(uuid())
+  propertyId             String
+  property               Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  imageUrl               String
+  caption                String?
+  isPrimary              Boolean  @default(false)
+  addedAfterVerification Boolean  @default(false)
+  uploadedAt             DateTime @default(now())
+}
+
+// ============ RISK ASSESSMENT ENGINE ============
+
+model RiskAssessment {
+  id                  String               @id @default(uuid())
+  propertyId          String
+  property            Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  cycle               Int
+  overallLevel        RiskLevel
+  
+  primaryReasons      Json
+  mandatoryActions    Json
+  floorsApplied       Json
+  sellerSignals       Json
+  documentSignals     Json
+  locationSignals     Json
+  duplicateSignals    Json
+  historySignals      Json
+  explanation         Json
+  recommendedWorkflow VerificationWorkflow
+  assessedAt          DateTime             @default(now())
+}
+
+enum VerificationWorkflow {
+  STANDARD_REVIEW
+  ENHANCED_REVIEW
+  PHYSICAL_INSPECTION
+  ESCALATION
+}
+
+// ============ VERIFICATION ============
+
+model Verification {
+  id                  String             @id @default(uuid())
+  propertyId          String
+  property            Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  reviewerId          String?
+  reviewer            User?              @relation("VerificationReviewer", fields: [reviewerId], references: [id])
+  passportVersion     Int
+  type                VerificationType
+  previousStatus      PropertyStatus
+  newStatus           PropertyStatus
+  outcomePassed       Boolean?
+  remarks             String?            @db.Text
+  evidence            Json?
+  flags               VerificationFlag[]
+  docVersionsReviewed DocumentVersion[]
+  createdAt           DateTime           @default(now())
+}
+
+enum VerificationType {
+  AUTO_SCREENING
+  DOCUMENT_REVIEW
+  CONSISTENCY_CHECK
+  DUPLICATE_CHECK
+  LOCATION_CHECK
+  PHYSICAL_INSPECTION
+  RE_VERIFICATION
+  SELLER_CORRECTION
+  SUPERVISOR_DECISION
+  BUYER_REPORT_INVESTIGATION
+}
+
+model VerificationFlag {
+  id              String       @id @default(uuid())
+  verificationId  String
+  verification    Verification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  flagType        FlagType
+  severity        Severity
+  field           String
+  expected        String?
+  actual          String?
+  description     String
+  sourceConfirmed Boolean      @default(true)
+  resolved        Boolean      @default(false)
+  resolvedAt      DateTime?
+  createdAt       DateTime     @default(now())
+}
+
+enum FlagType {
+  AREA_MISMATCH
+  NAME_MISMATCH
+  SURVEY_MISMATCH
+  LOCATION_MISMATCH
+  DUPLICATE_LISTING
+  DUPLICATE_DOCUMENT
+  MISSING_DOCUMENT
+  SUSPICIOUS_IMAGE
+  PRICE_ANOMALY
+  SELLER_RISK
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+// ============ PHYSICAL INSPECTION ============
+
+model Inspection {
+  id              String                @id @default(uuid())
+  propertyId      String
+  property        Property              @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  supervisorId    String
+  supervisor      User                  @relation(fields: [supervisorId], references: [id])
+  passportVersion Int
+  scheduledDate   DateTime
+  status          InspectionStatus      @default(SCHEDULED)
+  inspectionType  InspectionType        @default(PRIMARY)
+
+  gpsLatitude     Decimal?              @db.Decimal(10, 8)
+  gpsLongitude    Decimal?              @db.Decimal(11, 8)
+  gpsAccuracyM    Decimal?              @db.Decimal(6, 2)
+  gpsValidation   Json?
+  visitedAt       DateTime?
+  checklist       Json?
+  observations    String?               @db.Text
+  recommendation  InspectionResult?
+
+  capturedOffline Boolean               @default(false)
+  syncedAt        DateTime?
+  sessionId       String?
+
+  assignmentId    String?               @unique
+  assignment      SupervisorAssignment? @relation(fields: [assignmentId], references: [id])
+
+  evidence        InspectionEvidence[]
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+}
+
+enum InspectionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum InspectionType {
+  PRIMARY
+  SECONDARY
+  RE_INSPECTION
+}
+
+enum InspectionResult {
+  APPROVE
+  REJECT
+  REQUEST_CORRECTION
+  ESCALATE
+}
+
+model InspectionEvidence {
+  id               String       @id @default(uuid())
+  inspectionId     String
+  inspection       Inspection   @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  type             EvidenceType
+  fileUrl          String
+  caption          String?
+  gpsLatitude      Decimal?     @db.Decimal(10, 8)
+  gpsLongitude     Decimal?     @db.Decimal(11, 8)
+  gpsAccuracyM     Decimal?     @db.Decimal(6, 2)
+  captureMethod    String?
+  deviceHash       String?
+  clientHash       String?
+  serverHash       String
+  clientCapturedAt DateTime?
+  serverReceivedAt DateTime     @default(now())
+  clockSkewSec     Int?
+
+  @@unique([inspectionId, id])
+}
+
+enum EvidenceType {
+  PHOTO
+  VIDEO
+  DOCUMENT_SCAN
+}
+
+// ============ SUPERVISOR WORKLOAD & ASSIGNMENT ============
+
+model SupervisorAssignment {
+  id               String             @id @default(uuid())
+  propertyId       String
+  property         Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  supervisorId     String
+  supervisor       User               @relation("AssignedSupervisor", fields: [supervisorId], references: [id])
+  assignedById     String?
+  assignedBy       User?              @relation("AssignmentCreator", fields: [assignedById], references: [id])
+  taskRole         SupervisorTaskRole
+  status           AssignmentStatus   @default(ASSIGNED)
+  districtId       Int?
+  
+  conflictDeclared Boolean            @default(false)
+  conflictNotes    String?
+  coiAffirmedAt    DateTime?
+  
+  inspection       Inspection?
+  assignedAt       DateTime           @default(now())
+  completedAt      DateTime?
+
+  @@index([supervisorId, status])
+  @@index([propertyId])
+}
+
+enum SupervisorTaskRole {
+  DOCUMENT_REVIEWER
+  FIELD_INSPECTOR
+  SENIOR_APPROVER
+}
+
+enum AssignmentStatus {
+  ASSIGNED
+  ACCEPTED
+  DECLINED
+  REASSIGNED
+  COMPLETED
+}
+
+// ============ TRUST PASSPORT ============
+
+model TrustPassport {
+  id             String                 @id @default(uuid())
+  propertyId     String                 @unique
+  property       Property               @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  currentVersion Int                    @default(1)
+  status         PassportStatus         @default(PENDING)
+  qrToken        String                 @unique
+  qrRevokedAt    DateTime?
+
+  versions       TrustPassportVersion[]
+  events         VerificationEvent[]
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+}
+
+model TrustPassportVersion {
+  id                 String         @id @default(uuid())
+  passportId         String
+  passport           TrustPassport  @relation(fields: [passportId], references: [id], onDelete: Cascade)
+  version            Int
+  reason             String
+  status             PassportStatus
+  coverage           Json
+  freshnessBreakdown Json
+  notCovered         Json
+  counts             Json
+  verifiedAt         DateTime?
+  expiresAt          DateTime?
+  supersededAt       DateTime?
+  createdAt          DateTime       @default(now())
+
+  @@unique([passportId, version])
+}
+
+enum PassportStatus {
+  PENDING
+  DIGITALLY_VERIFIED
+  PHYSICALLY_VERIFIED
+  CORRECTION_REQUIRED
+  SUSPENDED
+  EXPIRED
+}
+
+model VerificationEvent {
+  id          String        @id @default(uuid())
+  passportId  String
+  passport    TrustPassport @relation(fields: [passportId], references: [id], onDelete: Cascade)
+  eventType   String
+  description String
+  actorRole   Role?
+  metadata    Json?
+  version     Int
+  createdAt   DateTime      @default(now())
+}
+
+// ============ BUYER INTERACTIONS ============
+
+model SiteVisitRequest {
+  id            String      @id @default(uuid())
+  propertyId    String
+  property      Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  buyerId       String
+  buyer         User        @relation(fields: [buyerId], references: [id])
+  preferredDate DateTime
+  message       String?
+  status        VisitStatus @default(REQUESTED)
+  createdAt     DateTime    @default(now())
+}
+
+enum VisitStatus {
+  REQUESTED
+  CONFIRMED
+  DECLINED
+  COMPLETED
+  CANCELLED
+}
+
+model Enquiry {
+  id         String    @id @default(uuid())
+  propertyId String
+  property   Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  senderId   String
+  sender     User      @relation(fields: [senderId], references: [id])
+  message    String    @db.Text
+  reply      String?   @db.Text
+  repliedAt  DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+// ============ BUYER REPORTS ============
+
+model BuyerReport {
+  id                String       @id @default(uuid())
+  propertyId        String
+  property          Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  reporterId        String
+  reporter          User         @relation(fields: [reporterId], references: [id])
+  reportType        ReportType
+  description       String       @db.Text
+  evidenceUrls      Json?
+  status            ReportStatus @default(SUBMITTED)
+  assignedToId      String?
+  assignedTo        User?        @relation("ReportAssignee", fields: [assignedToId], references: [id])
+  triagedAt         DateTime?
+  sellerResponse    String?      @db.Text
+  sellerRespondedAt DateTime?
+  resolution        String?      @db.Text
+  substantiated     Boolean?
+  resolvedAt        DateTime?
+  createdAt         DateTime     @default(now())
+}
+
+enum ReportType {
+  INCORRECT_LOCATION
+  MISLEADING_PHOTOS
+  BOUNDARY_DISCREPANCY
+  OUTDATED_INFORMATION
+  SUSPICIOUS_SELLER
+  PRICE_DISCREPANCY
+  OTHER
+}
+
+enum ReportStatus {
+  SUBMITTED
+  UNDER_INVESTIGATION
+  REVERIFICATION_TRIGGERED
+  RESOLVED_NO_ACTION
+  RESOLVED_CORRECTED
+  RESOLVED_SUSPENDED
+}
+
+// ============ NEARBY FACILITIES ============
+
+model NearbyFacility {
+  id             String           @id @default(uuid())
+  propertyId     String
+  property       Property         @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  category       FacilityCategory
+  name           String
+  latitude       Decimal          @db.Decimal(10, 8)
+  longitude      Decimal          @db.Decimal(11, 8)
+  distanceM      Int
+  radiusM        Int
+  source         String           @default("osm")
+  sourceId       String?
+  lastVerifiedAt DateTime?
+  fetchedAt      DateTime         @default(now())
+
+  @@unique([propertyId, source, sourceId])
+}
+
+enum FacilityCategory {
+  HOSPITAL
+  CLINIC
+  PHARMACY
+  SCHOOL
+  COLLEGE
+  MARKET
+  SUPERMARKET
+  BUS_STOP
+  RAILWAY_STATION
+  BANK_ATM
+  POLICE_STATION
+  FIRE_STATION
+  PARK
+  GYM
+  RESTAURANT
+  PETROL_PUMP
+  POST_OFFICE
+}
+
+// ============ AUDIT LOG ============
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id])
+  action        String
+  entityType    String
+  entityId      String
+  previousState Json?
+  newState      Json?
+  ipAddress     String?
+  userAgent     String?
+  reason        String?
+  prevHash      String?
+  hash          String
+  createdAt     DateTime @default(now())
+}
+
+// ============ SPATIAL RULES ============
+
+model SpatialRule {
+  id                    String            @id @default(uuid())
+  ruleCode              String            @unique
+  description           String
+  valueNumeric          Decimal?          @db.Decimal(10, 2)
+  valueUnit             String?
+  valueText             String?
+  appliesToType         PropertyType?
+  appliesToJurisdiction JurisdictionType?
+
+  ruleSource            String?
+  ruleVersion           String?
+  effectiveFrom         DateTime?
+  effectiveUntil        DateTime?
+  issuingAuthority      String?
+  lastReviewedAt        DateTime?
+  legalReviewStatus     LegalReviewStatus @default(PENDING_REVIEW)
+
+  isActive              Boolean           @default(true)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+}
+
+// ============ ADMIN CONFIG ============
+
+model AdminConfig {
+  key         String   @id
+  value       String
+  description String?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+// ============ NOTIFICATIONS ============
+
+model Notification {
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  propertyId String?
+  property   Property? @relation("PropertyNotifications", fields: [propertyId], references: [id], onDelete: Cascade)
+  type       String
+  title      String
+  message    String
+  isRead     Boolean   @default(false)
+  link       String?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, isRead])
+}

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="100%" height="100%">
+  <defs>
+    <linearGradient id="commSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="60%" stop-color="#334155" />
+      <stop offset="100%" stop-color="#475569" />
+    </linearGradient>
+    <linearGradient id="asphaltGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" />
+      <stop offset="100%" stop-color="#0f172a" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <filter id="commShadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="2" dy="4" stdDeviation="4" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+
+  <!-- Sky -->
+  <rect width="800" height="500" fill="url(#commSky)" />
+  
+  <!-- City Skyline Silhouette -->
+  <rect x="80" y="160" width="60" height="150" fill="#0f172a" opacity="0.6" />
+  <rect x="160" y="120" width="90" height="190" fill="#0f172a" opacity="0.7" />
+  <rect x="270" y="180" width="70" height="130" fill="#0f172a" opacity="0.5" />
+  <rect x="520" y="140" width="85" height="170" fill="#0f172a" opacity="0.6" />
+  <rect x="625" y="100" width="110" height="210" fill="#0f172a" opacity="0.8" />
+
+  <!-- Ground -->
+  <rect y="310" width="800" height="190" fill="#334155" />
+
+  <!-- Highway / Road Frontage -->
+  <polygon points="0,410 800,370 800,500 0,500" fill="url(#asphaltGrad)" />
+  <line x1="0" y1="455" x2="800" y2="435" stroke="#facc15" stroke-width="4" stroke-dasharray="25,20" />
+
+  <!-- Commercial Plot Demarcation -->
+  <polygon points="120,320 680,315 720,380 80,390" fill="#f59e0b" fill-opacity="0.18" stroke="#f59e0b" stroke-width="3" stroke-dasharray="10,6" />
+
+  <!-- Corner Survey Markers -->
+  <circle cx="120" cy="320" r="7" fill="#ef4444" stroke="#ffffff" stroke-width="2" />
+  <circle cx="680" cy="315" r="7" fill="#ef4444" stroke="#ffffff" stroke-width="2" />
+  <circle cx="720" cy="380" r="7" fill="#ef4444" stroke="#ffffff" stroke-width="2" />
+  <circle cx="80" cy="390" r="7" fill="#ef4444" stroke="#ffffff" stroke-width="2" />
+
+  <!-- Commercial Info Plaque -->
+  <g transform="translate(250, 335)" filter="url(#commShadow)">
+    <rect x="0" y="0" width="300" height="48" rx="8" fill="#ffffff" opacity="0.95" stroke="#cbd5e1" stroke-width="1" />
+    <text x="150" y="20" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="middle">PRIME COMMERCIAL PLOT</text>
+    <text x="150" y="38" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="600" fill="#d97706" text-anchor="middle">HIGHWAY FRONTAGE • BDA / BIAPPA APPROVED</text>
+  </g>
+
+  <!-- Badge Top Right -->
+  <g transform="translate(530, 24)" filter="url(#commShadow)">
+    <rect width="246" height="36" rx="18" fill="url(#goldGrad)" />
+    <circle cx="20" cy="18" r="10" fill="#ffffff" />
+    <path d="M16 18 L19 21 L25 15" stroke="#b45309" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="36" y="23" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="bold" fill="#ffffff">COMMERCIAL VERIFIED</text>
+  </g>
+</svg>

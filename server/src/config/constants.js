@@ -1,0 +1,38 @@
+module.exports = {
+  ROLES: {
+    SELLER: 'SELLER',
+    SUPERVISOR: 'SUPERVISOR',
+    SENIOR_SUPERVISOR: 'SENIOR_SUPERVISOR',
+    BUYER: 'BUYER',
+    ADMIN: 'ADMIN',
+  },
+  PROPERTY_STATUS: {
+    DRAFT: 'DRAFT',
+    SUBMITTED: 'SUBMITTED',
+    AUTO_SCREENING: 'AUTO_SCREENING',
+    UNDER_REVIEW: 'UNDER_REVIEW',
+    CORRECTION_REQUIRED: 'CORRECTION_REQUIRED',
+    INSPECTION_SCHEDULED: 'INSPECTION_SCHEDULED',
+    INSPECTION_IN_PROGRESS: 'INSPECTION_IN_PROGRESS',
+    VERIFIED: 'VERIFIED',
+    SUSPENDED: 'SUSPENDED',
+    EXPIRED: 'EXPIRED',
+    REJECTED: 'REJECTED',
+    WITHDRAWN: 'WITHDRAWN',
+    SOLD: 'SOLD',
+  },
+  RISK_LEVEL: {
+    LOW: 'LOW',
+    MEDIUM: 'MEDIUM',
+    HIGH: 'HIGH',
+    CRITICAL: 'CRITICAL',
+  },
+  NOT_COVERED: [
+    'Legal title or the full chain of ownership',
+    'Court litigation or pending-case search',
+    'Boundary survey by a licensed surveyor',
+    'Encumbrances after the date of the submitted Encumbrance Certificate',
+    'Tax or dues accrued after the submitted receipts',
+    'Future acquisition, land-use or zoning changes',
+  ],
+};

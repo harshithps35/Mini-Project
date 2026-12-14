@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="100%" height="100%">
+  <defs>
+    <linearGradient id="farmSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="60%" stop-color="#bae6fd" />
+      <stop offset="100%" stop-color="#fef08a" />
+    </linearGradient>
+    <linearGradient id="paddyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#a3e635" />
+      <stop offset="50%" stop-color="#65a30d" />
+      <stop offset="100%" stop-color="#3f6212" />
+    </linearGradient>
+    <linearGradient id="canalGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="50%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <filter id="farmShadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="2" dy="4" stdDeviation="4" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+
+  <!-- Sky -->
+  <rect width="800" height="500" fill="url(#farmSky)" />
+  
+  <!-- Morning Sun -->
+  <circle cx="140" cy="110" r="40" fill="#fde047" opacity="0.9" filter="url(#farmShadow)" />
+  <circle cx="140" cy="110" r="56" fill="#fef08a" opacity="0.3" />
+
+  <!-- Western Ghats / Mysore Rolling Hills -->
+  <path d="M0 240 Q180 160 380 210 T800 200 L800 500 L0 500 Z" fill="#65a30d" opacity="0.45" />
+  <path d="M0 270 Q240 210 520 250 T800 240 L800 500 L0 500 Z" fill="#4d7c0f" opacity="0.65" />
+
+  <!-- Agricultural Farm Plots -->
+  <rect y="290" width="800" height="210" fill="url(#paddyGrad)" />
+
+  <!-- Paddy Terraces & Furrows -->
+  <path d="M0 340 C200 330 400 350 800 335" stroke="#365314" stroke-width="3" fill="none" opacity="0.4" />
+  <path d="M0 390 C250 375 500 405 800 380" stroke="#365314" stroke-width="3" fill="none" opacity="0.4" />
+  <path d="M0 445 C280 430 550 460 800 435" stroke="#365314" stroke-width="4" fill="none" opacity="0.4" />
+
+  <!-- Irrigation Canal -->
+  <path d="M480 290 Q500 360 520 420 T560 500 L610 500 Q570 420 540 360 T510 290 Z" fill="url(#canalGrad)" />
+
+  <!-- Coconut Palms Left -->
+  <g transform="translate(60, 160)">
+    <!-- Palm Trunk -->
+    <path d="M40 180 Q35 100 45 30" stroke="#78350f" stroke-width="9" fill="none" stroke-linecap="round" />
+    <!-- Fronds -->
+    <path d="M45 30 Q20 10 -10 25" stroke="#15803d" stroke-width="5" fill="none" />
+    <path d="M45 30 Q10 -5 -15 -10" stroke="#16a34a" stroke-width="5" fill="none" />
+    <path d="M45 30 Q40 -25 35 -35" stroke="#15803d" stroke-width="5" fill="none" />
+    <path d="M45 30 Q70 -15 85 -5" stroke="#16a34a" stroke-width="5" fill="none" />
+    <path d="M45 30 Q80 15 105 25" stroke="#15803d" stroke-width="5" fill="none" />
+  </g>
+  <g transform="translate(130, 185) scale(0.85)">
+    <path d="M40 180 Q45 100 35 30" stroke="#78350f" stroke-width="9" fill="none" stroke-linecap="round" />
+    <path d="M35 30 Q10 10 -20 25" stroke="#15803d" stroke-width="5" fill="none" />
+    <path d="M35 30 Q0 -5 -25 -10" stroke="#16a34a" stroke-width="5" fill="none" />
+    <path d="M35 30 Q30 -25 25 -35" stroke="#15803d" stroke-width="5" fill="none" />
+    <path d="M35 30 Q60 -15 75 -5" stroke="#16a34a" stroke-width="5" fill="none" />
+    <path d="M35 30 Q70 15 95 25" stroke="#15803d" stroke-width="5" fill="none" />
+  </g>
+
+  <!-- Farmland Information Box -->
+  <g transform="translate(230, 395)" filter="url(#farmShadow)">
+    <rect x="0" y="0" width="220" height="46" rx="8" fill="#ffffff" opacity="0.95" stroke="#cbd5e1" stroke-width="1" />
+    <text x="110" y="20" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="bold" fill="#0f172a" text-anchor="middle">2 ACRES FERTILE LAND</text>
+    <text x="110" y="36" font-family="system-ui, -apple-system, sans-serif" font-size="10.5" font-weight="600" fill="#2563eb" text-anchor="middle">CANAL WATER • RTC VERIFIED</text>
+  </g>
+
+  <!-- Badge Top Right -->
+  <g transform="translate(540, 24)" filter="url(#farmShadow)">
+    <rect width="236" height="36" rx="18" fill="#14532d" opacity="0.95" />
+    <circle cx="20" cy="18" r="10" fill="#22c55e" />
+    <path d="M16 18 L19 21 L25 15" stroke="#ffffff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="36" y="23" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="bold" fill="#ffffff">RTC / BHOOMI VERIFIED</text>
+  </g>
+</svg>
