@@ -20,12 +20,24 @@ realPrisma.$connect()
     logger.warn('PostgreSQL not detected at localhost:5432. Enabling high-fidelity In-Memory Database Fallback for local demo.');
   });
 
+let mockSeq = 0;
+
+function compareValues(a, b) {
+  const va = a instanceof Date ? a.getTime() : a;
+  const vb = b instanceof Date ? b.getTime() : b;
+  if (va === vb) return 0;
+  if (va === undefined || va === null) return -1;
+  if (vb === undefined || vb === null) return 1;
+  return va < vb ? -1 : 1;
+}
+
 function createMockModel(collectionName, defaultIdPrefix = 'item') {
   return {
     async findMany(args = {}) {
-      let items = [...mockStore[collectionName]];
+      const source = mockStore[collectionName] || [];
+      let indexed = source.map((item, idx) => ({ item, idx }));
       if (args.where) {
-        items = items.filter((item) => {
+        indexed = indexed.filter(({ item }) => {
           for (const [k, v] of Object.entries(args.where)) {
             if (v && typeof v === 'object' && v.in) {
               if (!v.in.includes(item[k])) return false;
@@ -40,6 +52,25 @@ function createMockModel(collectionName, defaultIdPrefix = 'item') {
           return true;
         });
       }
+
+      if (args.orderBy) {
+        const orders = Array.isArray(args.orderBy) ? args.orderBy : [args.orderBy];
+        indexed.sort((a, b) => {
+          for (const order of orders) {
+            const [field, dir] = Object.entries(order)[0] || [];
+            if (!field) continue;
+            const cmp = compareValues(a.item[field], b.item[field]);
+            if (cmp !== 0) {
+              return dir === 'desc' ? -cmp : cmp;
+            }
+          }
+          // Preserve chronological tie-break using array index
+          const firstDir = Object.values(orders[0] || {})[0];
+          return firstDir === 'desc' ? b.idx - a.idx : a.idx - b.idx;
+        });
+      }
+
+      let items = indexed.map(({ item }) => item);
 
       // Populate relations if requested
       if (collectionName === 'properties') {
@@ -75,6 +106,16 @@ function createMockModel(collectionName, defaultIdPrefix = 'item') {
         });
       }
 
+      if (collectionName === 'auditLogs') {
+        items = items.map((entry) => {
+          const u = entry.userId ? mockStore.users.find((usr) => usr.id === entry.userId) : null;
+          return {
+            ...entry,
+            user: u ? { fullName: u.fullName, role: u.role } : null,
+          };
+        });
+      }
+
       if (args.take) {
         items = items.slice(0, args.take);
       }
@@ -92,7 +133,8 @@ function createMockModel(collectionName, defaultIdPrefix = 'item') {
     },
 
     async create(args = {}) {
-      const id = `${defaultIdPrefix}-${Date.now()}`;
+      mockSeq += 1;
+      const id = `${defaultIdPrefix}-${Date.now()}-${mockSeq}`;
       const item = { id, createdAt: new Date(), updatedAt: new Date(), ...args.data };
       mockStore[collectionName].push(item);
       return item;
